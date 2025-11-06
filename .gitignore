@@ -2,8 +2,10 @@ Binaries
 DerivedDataCache
 Intermediate
 Saved
+/Content/Marketplace/
 .vscode
 .vs
+.vsconfig
 *.VC.db
 *.opensdf
 *.opendb
