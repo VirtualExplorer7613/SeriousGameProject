@@ -6,6 +6,8 @@
 #include "GameFramework/Actor.h"
 #include "ShootingTargetBase.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FTargetHitEvent, AShootingTargetBase*, Target);
+
 UCLASS()
 class LAB1_API AShootingTargetBase : public AActor
 {
@@ -45,6 +47,10 @@ public:
 	void OnHitTarget();
 
 	//
+	
+	UPROPERTY(BlueprintAssignable, Category="Target")
+	FTargetHitEvent OnTargetHit;
+	
 protected:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Target")

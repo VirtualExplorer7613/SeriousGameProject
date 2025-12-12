@@ -67,7 +67,7 @@ void AShootingTargetBase::Tick(float DeltaTime)
 void AShootingTargetBase::OnHitTarget()
 {
 	
-	if (bIsDown)
+	if (bIsDown || bIsStandingUp)
 	{
 		return;
 	}
@@ -76,7 +76,8 @@ void AShootingTargetBase::OnHitTarget()
 	
 	FlipDown();
 
-
+	OnTargetHit.Broadcast(this);
+	
 	// 일정 시간 후 다시 세우기
 	if (UWorld* World = GetWorld())
 	{
@@ -94,7 +95,7 @@ void AShootingTargetBase::OnHitTarget()
 void AShootingTargetBase::HandleStandUp()
 {
 	FlipUp();
-	bIsDown = false;
+	//bIsDown = false;
 }
 
 void AShootingTargetBase::FlipDown_Implementation()
