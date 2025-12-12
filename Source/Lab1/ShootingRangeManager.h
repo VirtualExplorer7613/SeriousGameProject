@@ -1,0 +1,89 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Components/BoxComponent.h"
+#include "ShootingRangeManager.generated.h"
+
+
+UCLASS()
+class LAB1_API AShootingRangeManager : public AActor
+{
+	GENERATED_BODY()
+	
+public:	
+	// Sets default values for this actor's properties
+	AShootingRangeManager();
+
+protected:
+	// Called when the game starts or when spawned
+	virtual void BeginPlay() override;
+
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	UBoxComponent* RangeTrigger;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	bool bRangeActive = false;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	bool bRangeFinished = false;
+
+	// Current Score
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	int32 Score = 0;
+
+	// Time limit Option
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range")
+	bool bUseTimeLimit = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range", meta=(EditCondition="bUseTimeLimit"))
+	float TimeLimit = 60.0f;
+
+	FTimerHandle TimeLimitHandle;
+
+	// Assigned Targets
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	TArray<AShootingTargetBase*> RegisteredTargets;
+
+	// Time up
+	void HandleTimeUp();
+
+
+	// Call when target hit
+	UFUNCTION()
+	void HandleTargetHit(AShootingTargetBase* HitTarget);
+
+	UFUNCTION()
+	void OnRangeBeginOverlap(
+		UPrimitiveComponent* OverlappedComp,
+		AActor* OtherActor,
+		UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex,
+		bool bFromSweep,
+		const FHitResult& SweepResult
+	);
+
+	UFUNCTION()
+	void OnRangeEndOverlap(
+		UPrimitiveComponent* OverlappedComp,
+		AActor* OtherActor,
+		UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex
+	);
+
+	
+
+public:	
+	// Called every frame
+	virtual void Tick(float DeltaTime) override;
+
+	UFUNCTION(BlueprintCallable, Category="Range")
+	int32 GetScore() const { return Score; }
+
+	UFUNCTION(BlueprintCallable, Category="Range")
+	void StartRange();
+	void EndRange();
+};
