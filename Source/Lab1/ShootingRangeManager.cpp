@@ -67,10 +67,13 @@ void AShootingRangeManager::OnRangeBeginOverlap(
 	if (!Pawn) return;
 
 	bRangeActive = true;
+	bRangeFinished = false;
+	bIsReadyPhase = true;
 
-	StartRange();
+	StartReady();
 
-	UE_LOG(LogTemp, Log, TEXT("Entered Shooting Range"));
+	UE_LOG(LogTemp, Log, TEXT("Entered Shooting Range (Ready)"));
+	//UE_LOG(LogTemp, Log, TEXT("Entered Shooting Range"));
 }
 
 void AShootingRangeManager::OnRangeEndOverlap(
@@ -90,8 +93,45 @@ void AShootingRangeManager::OnRangeEndOverlap(
 	UE_LOG(LogTemp, Log, TEXT("Left Shooting Range"));
 }
 
+void AShootingRangeManager::StartReady()
+{
+	// Clear Timer
+	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
+	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
+
+	bIsReadyPhase = true;
+
+	// Call HandleReadyFinished after readyTime 
+	GetWorld()->GetTimerManager().SetTimer(
+		ReadyTimerHandle,
+		this,
+		&AShootingRangeManager::HandleReadyFinished,
+		ReadyTime,
+		false
+	);
+
+	UE_LOG(LogTemp, Log, TEXT("Ready started: %.1f sec"), ReadyTime);
+}
+
+void AShootingRangeManager::HandleReadyFinished()
+{
+	// Player go out when ready or end state -> do not start
+	if (!bRangeActive || bRangeFinished)
+		return;
+
+	bIsReadyPhase = false;
+
+	// shoot start
+	StartRange();
+
+	UE_LOG(LogTemp, Log, TEXT("Ready finished -> Start shooting!"));
+}
+
 void AShootingRangeManager::StartRange()
 {
+	if (!bRangeActive || bRangeFinished) return;
+	if (bIsReadyPhase) return;
+	
 	bRangeFinished = false;
 	Score = 0;
 	RegisteredTargets.Empty();
@@ -116,6 +156,7 @@ void AShootingRangeManager::StartRange()
 	// Time Attack mode
 	if (bUseTimeLimit && TimeLimit > 0.f)
 	{
+		GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
 		GetWorld()->GetTimerManager().SetTimer(
 			TimeLimitHandle,
 			this,
@@ -129,7 +170,7 @@ void AShootingRangeManager::StartRange()
 }
 void AShootingRangeManager::HandleTargetHit(AShootingTargetBase* HitTarget)
 {
-	if (!bRangeActive || bRangeFinished)
+	if (!bRangeActive || bRangeFinished || bIsReadyPhase)
 	{
 		return;
 	}
@@ -146,6 +187,9 @@ void AShootingRangeManager::HandleTimeUp()
 	
 	bRangeFinished = true;
 	bRangeActive = false;
+	bIsReadyPhase = false;
+
+	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
 
 	for (AShootingTargetBase* Target : RegisteredTargets)
@@ -162,7 +206,11 @@ void AShootingRangeManager::HandleTimeUp()
 
 void AShootingRangeManager::EndRange()
 {
+	// Clear all timer
+	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
+
+	bIsReadyPhase = false;
 
 	UE_LOG(LogTemp, Log, TEXT("Range Ended. Final Score: %d"), Score);
 }

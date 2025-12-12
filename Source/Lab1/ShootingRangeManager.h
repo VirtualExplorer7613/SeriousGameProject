@@ -7,6 +7,14 @@
 #include "Components/BoxComponent.h"
 #include "ShootingRangeManager.generated.h"
 
+UENUM(BlueprintType)
+enum class EShootingRangeState : uint8
+{
+	Idle        UMETA(DisplayName = "Idle"),
+	Ready       UMETA(DisplayName = "Ready"),
+	Playing     UMETA(DisplayName = "Playing"),
+	Finished    UMETA(DisplayName = "Finished")
+};
 
 UCLASS()
 class LAB1_API AShootingRangeManager : public AActor
@@ -50,8 +58,7 @@ protected:
 
 	// Time up
 	void HandleTimeUp();
-
-
+	
 	// Call when target hit
 	UFUNCTION()
 	void HandleTargetHit(AShootingTargetBase* HitTarget);
@@ -65,6 +72,22 @@ protected:
 		bool bFromSweep,
 		const FHitResult& SweepResult
 	);
+
+	// State
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	EShootingRangeState RangeState = EShootingRangeState::Idle;
+
+	// Ready timer
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range")
+	float ReadyTime = 3.0f;
+
+	FTimerHandle ReadyTimerHandle;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	bool bIsReadyPhase = false;
+
+	void StartReady();
+	void HandleReadyFinished();
 
 	UFUNCTION()
 	void OnRangeEndOverlap(
