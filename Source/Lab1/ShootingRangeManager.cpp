@@ -70,6 +70,8 @@ void AShootingRangeManager::OnRangeBeginOverlap(
 	bRangeFinished = false;
 	bIsReadyPhase = true;
 
+	ReadyTime = 3.0f;
+
 	StartReady();
 
 	UE_LOG(LogTemp, Log, TEXT("Entered Shooting Range (Ready)"));
@@ -95,12 +97,95 @@ void AShootingRangeManager::OnRangeEndOverlap(
 
 void AShootingRangeManager::StartReady()
 {
+	if (!GetWorld()) return;
+
+
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("DedicatedServer: skip UI"));
+		return;
+	}
+	
 	// Clear Timer
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
 
 	bIsReadyPhase = true;
 
+	/*if (ReadyCountdownWidgetClass)
+	{
+		ReadyCountdownWidget = CreateWidget<UUserWidget>(
+			GetWorld(), ReadyCountdownWidgetClass);
+
+		UE_LOG(LogTemp, Warning, TEXT("CreateWidget result: %s"),
+	 ReadyCountdownWidget ? TEXT("SUCCESS") : TEXT("FAILED"));
+
+		if (ReadyCountdownWidget)
+		{
+			ReadyCountdownWidget->AddToViewport(999);
+			UE_LOG(LogTemp, Warning, TEXT("Added to viewport"));
+			ReadyCountdownWidget->SetVisibility(ESlateVisibility::Visible);
+			ReadyCountdownWidget->SetIsEnabled(true);
+			ReadyCountdownWidget->SetRenderOpacity(1.0f);
+
+			// "READY"
+			UFunction* Func = ReadyCountdownWidget->FindFunction(TEXT("SetCountdownText"));
+			if (Func)
+			{
+				struct { FText Text; } Param;
+				Param.Text = FText::FromString(TEXT("READY"));
+				ReadyCountdownWidget->ProcessEvent(Func, &Param);
+			}
+		}
+	}
+	*/
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC || !PC->IsLocalController())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No Local PlayerController -> skip UI"));
+	}
+	else if (ReadyCountdownWidgetClass)
+	{
+		ReadyCountdownWidget = CreateWidget<UUserWidget>(PC, ReadyCountdownWidgetClass);
+
+		UE_LOG(LogTemp, Warning, TEXT("CreateWidget result: %s"),
+			ReadyCountdownWidget ? TEXT("SUCCESS") : TEXT("FAILED"));
+
+		if (ReadyCountdownWidget)
+		{
+			ReadyCountdownWidget->AddToViewport(999);
+			UE_LOG(LogTemp, Warning, TEXT("Added to viewport"));
+
+			ReadyCountdownWidget->SetVisibility(ESlateVisibility::Visible);
+			ReadyCountdownWidget->SetIsEnabled(true);
+			ReadyCountdownWidget->SetRenderOpacity(1.0f);
+
+			// "READY"
+			UFunction* Func = ReadyCountdownWidget->FindFunction(TEXT("SetCountdownText"));
+			if (Func)
+			{
+				struct { FText Text; } Param;
+				Param.Text = FText::FromString(TEXT("READY"));
+				ReadyCountdownWidget->ProcessEvent(Func, &Param);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("SetCountdownText not found in widget BP"));
+			}
+		}
+	}
+		
+	// Call HandleReadyFinished every Second
+	GetWorld()->GetTimerManager().SetTimer(
+		ReadyTimerHandle,
+		this,
+		&AShootingRangeManager::HandleReadyFinished,
+		1.0f,
+		true   // loop
+	);
+
+	/*
 	// Call HandleReadyFinished after readyTime 
 	GetWorld()->GetTimerManager().SetTimer(
 		ReadyTimerHandle,
@@ -109,6 +194,7 @@ void AShootingRangeManager::StartReady()
 		ReadyTime,
 		false
 	);
+	*/
 
 	UE_LOG(LogTemp, Log, TEXT("Ready started: %.1f sec"), ReadyTime);
 }
@@ -119,12 +205,68 @@ void AShootingRangeManager::HandleReadyFinished()
 	if (!bRangeActive || bRangeFinished)
 		return;
 
-	bIsReadyPhase = false;
+	//bIsReadyPhase = false;
 
+
+	if (ReadyTime > 0.f)
+	{
+		// Count (3,2,1)
+		if (ReadyCountdownWidget)
+		{
+			UFunction* Func = ReadyCountdownWidget->FindFunction(TEXT("SetCountdownText"));
+			if (Func)
+			{
+				struct { FText Text; } Param;
+				Param.Text = FText::AsNumber(FMath::CeilToInt(ReadyTime));
+				ReadyCountdownWidget->ProcessEvent(Func, &Param);
+			}
+		}
+
+		ReadyTime -= 1.0f;
+	}
+	else
+	{
+		// SHOOT!
+		if (ReadyCountdownWidget)
+		{
+			UFunction* Func = ReadyCountdownWidget->FindFunction(TEXT("SetCountdownText"));
+			if (Func)
+			{
+				struct { FText Text; } Param;
+				Param.Text = FText::FromString(TEXT("SHOOT!"));
+				ReadyCountdownWidget->ProcessEvent(Func, &Param);
+			}
+		}
+
+		// Ready timer out
+		GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
+
+		// Remove UI  + Shooting Start
+		FTimerHandle TempHandle;
+		GetWorld()->GetTimerManager().SetTimer(
+			TempHandle,
+			[this]()
+			{
+				if (ReadyCountdownWidget)
+				{
+					ReadyCountdownWidget->RemoveFromParent();
+					ReadyCountdownWidget = nullptr;
+				}
+
+				bIsReadyPhase = false;
+				// Shoot start!
+				StartRange();
+			},
+			1.0f,
+			false
+		);
+	}
+
+	/*
 	// shoot start
 	StartRange();
 
-	UE_LOG(LogTemp, Log, TEXT("Ready finished -> Start shooting!"));
+	UE_LOG(LogTemp, Log, TEXT("Ready finished -> Start shooting!"));*/
 }
 
 void AShootingRangeManager::StartRange()
