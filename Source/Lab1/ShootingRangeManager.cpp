@@ -297,7 +297,8 @@ void AShootingRangeManager::StartRange()
 			Target->OnTargetHit.AddDynamic(this, &AShootingRangeManager::HandleTargetHit);
 		}
 	}
-	
+
+	ForceAllTargetsDownAndStop();
 	
 	ShowScoreUI();
 	UpdateScoreUI();
@@ -306,7 +307,8 @@ void AShootingRangeManager::StartRange()
 	UpdateTimeUI();
 	
 	StartTimeTick();
-
+	
+	StartNewWave();
  
 
 	// Time Attack mode
@@ -335,7 +337,23 @@ void AShootingRangeManager::HandleTargetHit(AShootingTargetBase* HitTarget)
 
 	UE_LOG(LogTemp, Log, TEXT("Target Hit! Score: %d"), Score);
 
-	// TODO: UMG UI Update, etc
+	if (HitTarget)
+	{
+		CurrentWaveTargets.Remove(HitTarget);
+	}
+
+	if (CurrentWaveTargets.Num() == 0)
+	{
+		// Next Wave
+		GetWorld()->GetTimerManager().ClearTimer(NextWaveHandle);
+		GetWorld()->GetTimerManager().SetTimer(
+			NextWaveHandle,
+			this,
+			&AShootingRangeManager::StartNewWave,
+			NextWaveDelay,
+			false
+		);
+	}
 }
 
 void AShootingRangeManager::HandleTimeUp()
@@ -349,6 +367,8 @@ void AShootingRangeManager::HandleTimeUp()
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
+
+	ForceAllTargetsDownAndStop();
 
 	for (AShootingTargetBase* Target : RegisteredTargets)
 	{
@@ -368,10 +388,14 @@ void AShootingRangeManager::EndRange()
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
+	GetWorld()->GetTimerManager().ClearTimer(NextWaveHandle);
+
 
 	bIsReadyPhase = false;
 
 	UE_LOG(LogTemp, Log, TEXT("Range Ended. Final Score: %d"), Score);
+	
+	ForceAllTargetsDownAndStop();
 	HideScoreUI();
 }
 
@@ -470,5 +494,48 @@ void AShootingRangeManager::HandleTimeTick()
 	{
 		GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
 		HandleTimeUp();
+	}
+}
+
+void AShootingRangeManager::ForceAllTargetsDownAndStop()
+{
+	for (AShootingTargetBase* T : RegisteredTargets)
+	{
+		if (!T) continue;
+		T->bAutoStandUp = false;   // Wave => no auto stand up
+		T->StopAll();          
+		T->ForceDown();
+	}
+}
+
+void AShootingRangeManager::StartNewWave()
+{
+	if (!bRangeActive || bRangeFinished) return;
+
+	CurrentWaveTargets.Empty();
+
+	// if RegisteredTargets<x or x> RegisteredTargets => clamp)
+	const int32 Total = RegisteredTargets.Num();
+	if (Total <= 0) return;
+
+	const int32 MinN = FMath::Clamp(MinTargetsPerWave, 1, Total);
+	const int32 MaxN = FMath::Clamp(MaxTargetsPerWave, MinN, Total);
+	const int32 SpawnCount = FMath::RandRange(MinN, MaxN);
+	
+	TArray<AShootingTargetBase*> Shuffled = RegisteredTargets;
+	for (int32 i = 0; i < Shuffled.Num(); ++i)
+	{
+		int32 SwapIdx = FMath::RandRange(i, Shuffled.Num() - 1);
+		Shuffled.Swap(i, SwapIdx);
+	}
+
+	for (int32 i = 0; i < SpawnCount; ++i)
+	{
+		AShootingTargetBase* T = Shuffled[i];
+		if (!T) continue;
+		
+		T->SetHorizontalMoveEnabled(true);
+		T->ForceUp();
+		CurrentWaveTargets.Add(T);
 	}
 }
