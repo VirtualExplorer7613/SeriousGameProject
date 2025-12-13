@@ -5,16 +5,9 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Components/BoxComponent.h"
+#include "Blueprint/UserWidget.h"
 #include "ShootingRangeManager.generated.h"
 
-UENUM(BlueprintType)
-enum class EShootingRangeState : uint8
-{
-	Idle        UMETA(DisplayName = "Idle"),
-	Ready       UMETA(DisplayName = "Ready"),
-	Playing     UMETA(DisplayName = "Playing"),
-	Finished    UMETA(DisplayName = "Finished")
-};
 
 UCLASS()
 class LAB1_API AShootingRangeManager : public AActor
@@ -73,10 +66,6 @@ protected:
 		const FHitResult& SweepResult
 	);
 
-	// State
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
-	EShootingRangeState RangeState = EShootingRangeState::Idle;
-
 	// Ready timer
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range")
 	float ReadyTime = 3.0f;
@@ -97,7 +86,32 @@ protected:
 		int32 OtherBodyIndex
 	);
 
+	// Ready Countdown UO
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="UI")
+    TSubclassOf<UUserWidget> ReadyCountdownWidgetClass;
+
+	UPROPERTY()
+	UUserWidget* ReadyCountdownWidget = nullptr;
+
+	// Score UI
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="UI")
+	TSubclassOf<UUserWidget> ScoreWidgetClass;
+
+	UPROPERTY()
+	UUserWidget* ScoreWidget = nullptr;
+
+
 	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	float  TimeLeft = 0.f;
+
+	FTimerHandle TimeTickHandle;
+
+	void StartTimeTick();
+	void HandleTimeTick();
+
+	
+
 
 public:	
 	// Called every frame
@@ -109,4 +123,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Range")
 	void StartRange();
 	void EndRange();
+
+	void ShowScoreUI();
+	void UpdateScoreUI();
+	void HideScoreUI();
+	void UpdateTimeUI();
+
 };

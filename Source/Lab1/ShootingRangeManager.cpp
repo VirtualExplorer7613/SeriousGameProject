@@ -70,6 +70,8 @@ void AShootingRangeManager::OnRangeBeginOverlap(
 	bRangeFinished = false;
 	bIsReadyPhase = true;
 
+	ReadyTime = 3.0f;
+
 	StartReady();
 
 	UE_LOG(LogTemp, Log, TEXT("Entered Shooting Range (Ready)"));
@@ -95,12 +97,95 @@ void AShootingRangeManager::OnRangeEndOverlap(
 
 void AShootingRangeManager::StartReady()
 {
+	if (!GetWorld()) return;
+
+
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("DedicatedServer: skip UI"));
+		return;
+	}
+	
 	// Clear Timer
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
 
 	bIsReadyPhase = true;
 
+	/*if (ReadyCountdownWidgetClass)
+	{
+		ReadyCountdownWidget = CreateWidget<UUserWidget>(
+			GetWorld(), ReadyCountdownWidgetClass);
+
+		UE_LOG(LogTemp, Warning, TEXT("CreateWidget result: %s"),
+	 ReadyCountdownWidget ? TEXT("SUCCESS") : TEXT("FAILED"));
+
+		if (ReadyCountdownWidget)
+		{
+			ReadyCountdownWidget->AddToViewport(999);
+			UE_LOG(LogTemp, Warning, TEXT("Added to viewport"));
+			ReadyCountdownWidget->SetVisibility(ESlateVisibility::Visible);
+			ReadyCountdownWidget->SetIsEnabled(true);
+			ReadyCountdownWidget->SetRenderOpacity(1.0f);
+
+			// "READY"
+			UFunction* Func = ReadyCountdownWidget->FindFunction(TEXT("SetCountdownText"));
+			if (Func)
+			{
+				struct { FText Text; } Param;
+				Param.Text = FText::FromString(TEXT("READY"));
+				ReadyCountdownWidget->ProcessEvent(Func, &Param);
+			}
+		}
+	}
+	*/
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC || !PC->IsLocalController())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No Local PlayerController -> skip UI"));
+	}
+	else if (ReadyCountdownWidgetClass)
+	{
+		ReadyCountdownWidget = CreateWidget<UUserWidget>(PC, ReadyCountdownWidgetClass);
+
+		UE_LOG(LogTemp, Warning, TEXT("CreateWidget result: %s"),
+			ReadyCountdownWidget ? TEXT("SUCCESS") : TEXT("FAILED"));
+
+		if (ReadyCountdownWidget)
+		{
+			ReadyCountdownWidget->AddToViewport(999);
+			UE_LOG(LogTemp, Warning, TEXT("Added to viewport"));
+
+			ReadyCountdownWidget->SetVisibility(ESlateVisibility::Visible);
+			ReadyCountdownWidget->SetIsEnabled(true);
+			ReadyCountdownWidget->SetRenderOpacity(1.0f);
+
+			// "READY"
+			UFunction* Func = ReadyCountdownWidget->FindFunction(TEXT("SetCountdownText"));
+			if (Func)
+			{
+				struct { FText Text; } Param;
+				Param.Text = FText::FromString(TEXT("READY"));
+				ReadyCountdownWidget->ProcessEvent(Func, &Param);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("SetCountdownText not found in widget BP"));
+			}
+		}
+	}
+		
+	// Call HandleReadyFinished every Second
+	GetWorld()->GetTimerManager().SetTimer(
+		ReadyTimerHandle,
+		this,
+		&AShootingRangeManager::HandleReadyFinished,
+		1.0f,
+		true   // loop
+	);
+
+	/*
 	// Call HandleReadyFinished after readyTime 
 	GetWorld()->GetTimerManager().SetTimer(
 		ReadyTimerHandle,
@@ -109,6 +194,7 @@ void AShootingRangeManager::StartReady()
 		ReadyTime,
 		false
 	);
+	*/
 
 	UE_LOG(LogTemp, Log, TEXT("Ready started: %.1f sec"), ReadyTime);
 }
@@ -119,23 +205,82 @@ void AShootingRangeManager::HandleReadyFinished()
 	if (!bRangeActive || bRangeFinished)
 		return;
 
-	bIsReadyPhase = false;
+	//bIsReadyPhase = false;
 
+
+	if (ReadyTime > 0.f)
+	{
+		// Count (3,2,1)
+		if (ReadyCountdownWidget)
+		{
+			UFunction* Func = ReadyCountdownWidget->FindFunction(TEXT("SetCountdownText"));
+			if (Func)
+			{
+				struct { FText Text; } Param;
+				Param.Text = FText::AsNumber(FMath::CeilToInt(ReadyTime));
+				ReadyCountdownWidget->ProcessEvent(Func, &Param);
+			}
+		}
+
+		ReadyTime -= 1.0f;
+	}
+	else
+	{
+		// SHOOT!
+		if (ReadyCountdownWidget)
+		{
+			UFunction* Func = ReadyCountdownWidget->FindFunction(TEXT("SetCountdownText"));
+			if (Func)
+			{
+				struct { FText Text; } Param;
+				Param.Text = FText::FromString(TEXT("SHOOT!"));
+				ReadyCountdownWidget->ProcessEvent(Func, &Param);
+			}
+		}
+
+		// Ready timer out
+		GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
+
+		// Remove UI  + Shooting Start
+		FTimerHandle TempHandle;
+		GetWorld()->GetTimerManager().SetTimer(
+			TempHandle,
+			[this]()
+			{
+				if (ReadyCountdownWidget)
+				{
+					ReadyCountdownWidget->RemoveFromParent();
+					ReadyCountdownWidget = nullptr;
+				}
+
+				bIsReadyPhase = false;
+				// Shoot start!
+				StartRange();
+			},
+			1.0f,
+			false
+		);
+	}
+
+	/*
 	// shoot start
 	StartRange();
 
-	UE_LOG(LogTemp, Log, TEXT("Ready finished -> Start shooting!"));
+	UE_LOG(LogTemp, Log, TEXT("Ready finished -> Start shooting!"));*/
 }
 
 void AShootingRangeManager::StartRange()
 {
 	if (!bRangeActive || bRangeFinished) return;
 	if (bIsReadyPhase) return;
+
+	
 	
 	bRangeFinished = false;
 	Score = 0;
 	RegisteredTargets.Empty();
-
+	
+	
 	// 레벨 안의 모든 ShootingTargetBase 찾기
 	TArray<AActor*> FoundActors;
 	UGameplayStatics::GetAllActorsOfClass(GetWorld(), AShootingTargetBase::StaticClass(), FoundActors);
@@ -152,6 +297,17 @@ void AShootingRangeManager::StartRange()
 			Target->OnTargetHit.AddDynamic(this, &AShootingRangeManager::HandleTargetHit);
 		}
 	}
+	
+	
+	ShowScoreUI();
+	UpdateScoreUI();
+
+	TimeLeft = bUseTimeLimit ? FMath::CeilToInt(TimeLimit) : 0.f;
+	UpdateTimeUI();
+	
+	StartTimeTick();
+
+ 
 
 	// Time Attack mode
 	if (bUseTimeLimit && TimeLimit > 0.f)
@@ -174,7 +330,8 @@ void AShootingRangeManager::HandleTargetHit(AShootingTargetBase* HitTarget)
 	{
 		return;
 	}
-	Score++;
+	Score= Score+100;
+	UpdateScoreUI();
 
 	UE_LOG(LogTemp, Log, TEXT("Target Hit! Score: %d"), Score);
 
@@ -191,6 +348,7 @@ void AShootingRangeManager::HandleTimeUp()
 
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
+	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
 
 	for (AShootingTargetBase* Target : RegisteredTargets)
 	{
@@ -209,8 +367,108 @@ void AShootingRangeManager::EndRange()
 	// Clear all timer
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
+	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
 
 	bIsReadyPhase = false;
 
 	UE_LOG(LogTemp, Log, TEXT("Range Ended. Final Score: %d"), Score);
+	HideScoreUI();
+}
+
+
+void AShootingRangeManager::ShowScoreUI()
+{
+	if (!GetWorld()) return;
+	if (GetNetMode() == NM_DedicatedServer) return;
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC || !PC->IsLocalController()) return;
+
+	// 이미 있으면 중복 생성 방지
+	if (ScoreWidget)
+	{
+		UpdateScoreUI();
+		return;
+	}
+
+	if (!ScoreWidgetClass) return;
+
+	ScoreWidget = CreateWidget<UUserWidget>(PC, ScoreWidgetClass);
+	if (!ScoreWidget) return;
+
+	ScoreWidget->AddToViewport(50);
+	ScoreWidget->SetVisibility(ESlateVisibility::Visible);
+	ScoreWidget->SetIsEnabled(true);
+
+	UpdateScoreUI();
+}
+
+void AShootingRangeManager::UpdateScoreUI()
+{
+	if (!ScoreWidget) return;
+
+	UFunction* Func = ScoreWidget->FindFunction(TEXT("SetScoreText"));
+	if (!Func) return;
+
+	struct { FText Text; } Param;
+	Param.Text = FText::FromString(FString::Printf(TEXT("%d"), Score));
+
+	ScoreWidget->ProcessEvent(Func, &Param);
+}
+
+void AShootingRangeManager::HideScoreUI()
+{
+	if (ScoreWidget)
+	{
+		ScoreWidget->RemoveFromParent();
+		ScoreWidget = nullptr;
+	}
+}
+
+void AShootingRangeManager::UpdateTimeUI()
+{
+	if (!ScoreWidget) return;
+	if (!bUseTimeLimit) return;
+
+	UFunction* Func = ScoreWidget->FindFunction(TEXT("SetTimeText"));
+	if (!Func) return;
+
+	struct { FText Text; } Param;
+	Param.Text = FText::FromString(
+		FString::Printf(TEXT("Time : %.2f"), TimeLeft)
+	);
+
+	ScoreWidget->ProcessEvent(Func, &Param);
+}
+
+void AShootingRangeManager::StartTimeTick()
+{
+	if (!GetWorld()) return;
+	
+	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
+
+	if (!bUseTimeLimit || TimeLimit <= 0.f) return;
+	
+	GetWorld()->GetTimerManager().SetTimer(
+		TimeTickHandle,
+		this,
+		&AShootingRangeManager::HandleTimeTick,
+		0.01f,
+		true
+	);
+}
+
+void AShootingRangeManager::HandleTimeTick()
+{
+	if (!bRangeActive || bRangeFinished || bIsReadyPhase) return;
+
+	TimeLeft = FMath::Max(0.f, TimeLeft - 0.01f);
+	UpdateTimeUI();
+	
+	// UI refresh=> check 0
+	if (TimeLeft <= 0.f)
+	{
+		GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
+		HandleTimeUp();
+	}
 }
