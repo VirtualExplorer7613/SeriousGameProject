@@ -85,12 +85,30 @@ protected:
 		UPrimitiveComponent* OtherComp,
 		int32 OtherBodyIndex
 	);
-	
+
+	// Ready Countdown UO
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="UI")
     TSubclassOf<UUserWidget> ReadyCountdownWidgetClass;
 
 	UPROPERTY()
 	UUserWidget* ReadyCountdownWidget = nullptr;
+
+	// Score UI
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="UI")
+	TSubclassOf<UUserWidget> ScoreWidgetClass;
+
+	UPROPERTY()
+	UUserWidget* ScoreWidget = nullptr;
+
+
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range")
+	float  TimeLeft = 0.f;
+
+	FTimerHandle TimeTickHandle;
+
+	void StartTimeTick();
+	void HandleTimeTick();
 
 	
 
@@ -105,5 +123,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Range")
 	void StartRange();
 	void EndRange();
+
+	void ShowScoreUI();
+	void UpdateScoreUI();
+	void HideScoreUI();
+	void UpdateTimeUI();
 
 };

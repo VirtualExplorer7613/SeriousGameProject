@@ -273,11 +273,14 @@ void AShootingRangeManager::StartRange()
 {
 	if (!bRangeActive || bRangeFinished) return;
 	if (bIsReadyPhase) return;
+
+	
 	
 	bRangeFinished = false;
 	Score = 0;
 	RegisteredTargets.Empty();
-
+	
+	
 	// 레벨 안의 모든 ShootingTargetBase 찾기
 	TArray<AActor*> FoundActors;
 	UGameplayStatics::GetAllActorsOfClass(GetWorld(), AShootingTargetBase::StaticClass(), FoundActors);
@@ -294,6 +297,17 @@ void AShootingRangeManager::StartRange()
 			Target->OnTargetHit.AddDynamic(this, &AShootingRangeManager::HandleTargetHit);
 		}
 	}
+	
+	
+	ShowScoreUI();
+	UpdateScoreUI();
+
+	TimeLeft = bUseTimeLimit ? FMath::CeilToInt(TimeLimit) : 0.f;
+	UpdateTimeUI();
+	
+	StartTimeTick();
+
+ 
 
 	// Time Attack mode
 	if (bUseTimeLimit && TimeLimit > 0.f)
@@ -316,7 +330,8 @@ void AShootingRangeManager::HandleTargetHit(AShootingTargetBase* HitTarget)
 	{
 		return;
 	}
-	Score++;
+	Score= Score+100;
+	UpdateScoreUI();
 
 	UE_LOG(LogTemp, Log, TEXT("Target Hit! Score: %d"), Score);
 
@@ -333,6 +348,7 @@ void AShootingRangeManager::HandleTimeUp()
 
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
+	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
 
 	for (AShootingTargetBase* Target : RegisteredTargets)
 	{
@@ -351,8 +367,108 @@ void AShootingRangeManager::EndRange()
 	// Clear all timer
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
 	GetWorld()->GetTimerManager().ClearTimer(TimeLimitHandle);
+	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
 
 	bIsReadyPhase = false;
 
 	UE_LOG(LogTemp, Log, TEXT("Range Ended. Final Score: %d"), Score);
+	HideScoreUI();
+}
+
+
+void AShootingRangeManager::ShowScoreUI()
+{
+	if (!GetWorld()) return;
+	if (GetNetMode() == NM_DedicatedServer) return;
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC || !PC->IsLocalController()) return;
+
+	// 이미 있으면 중복 생성 방지
+	if (ScoreWidget)
+	{
+		UpdateScoreUI();
+		return;
+	}
+
+	if (!ScoreWidgetClass) return;
+
+	ScoreWidget = CreateWidget<UUserWidget>(PC, ScoreWidgetClass);
+	if (!ScoreWidget) return;
+
+	ScoreWidget->AddToViewport(50);
+	ScoreWidget->SetVisibility(ESlateVisibility::Visible);
+	ScoreWidget->SetIsEnabled(true);
+
+	UpdateScoreUI();
+}
+
+void AShootingRangeManager::UpdateScoreUI()
+{
+	if (!ScoreWidget) return;
+
+	UFunction* Func = ScoreWidget->FindFunction(TEXT("SetScoreText"));
+	if (!Func) return;
+
+	struct { FText Text; } Param;
+	Param.Text = FText::FromString(FString::Printf(TEXT("%d"), Score));
+
+	ScoreWidget->ProcessEvent(Func, &Param);
+}
+
+void AShootingRangeManager::HideScoreUI()
+{
+	if (ScoreWidget)
+	{
+		ScoreWidget->RemoveFromParent();
+		ScoreWidget = nullptr;
+	}
+}
+
+void AShootingRangeManager::UpdateTimeUI()
+{
+	if (!ScoreWidget) return;
+	if (!bUseTimeLimit) return;
+
+	UFunction* Func = ScoreWidget->FindFunction(TEXT("SetTimeText"));
+	if (!Func) return;
+
+	struct { FText Text; } Param;
+	Param.Text = FText::FromString(
+		FString::Printf(TEXT("Time : %.2f"), TimeLeft)
+	);
+
+	ScoreWidget->ProcessEvent(Func, &Param);
+}
+
+void AShootingRangeManager::StartTimeTick()
+{
+	if (!GetWorld()) return;
+	
+	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
+
+	if (!bUseTimeLimit || TimeLimit <= 0.f) return;
+	
+	GetWorld()->GetTimerManager().SetTimer(
+		TimeTickHandle,
+		this,
+		&AShootingRangeManager::HandleTimeTick,
+		0.01f,
+		true
+	);
+}
+
+void AShootingRangeManager::HandleTimeTick()
+{
+	if (!bRangeActive || bRangeFinished || bIsReadyPhase) return;
+
+	TimeLeft = FMath::Max(0.f, TimeLeft - 0.01f);
+	UpdateTimeUI();
+	
+	// UI refresh=> check 0
+	if (TimeLeft <= 0.f)
+	{
+		GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
+		HandleTimeUp();
+	}
 }
