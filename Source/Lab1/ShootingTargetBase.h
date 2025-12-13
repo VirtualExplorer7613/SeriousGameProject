@@ -50,6 +50,23 @@ public:
 	
 	UPROPERTY(BlueprintAssignable, Category="Target")
 	FTargetHitEvent OnTargetHit;
+
+	// Auto StandUp (default true)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Target")
+	bool bAutoStandUp = true;
+
+	UFUNCTION(BlueprintCallable, Category="Target")
+	void ForceDown();
+
+	UFUNCTION(BlueprintCallable, Category="Target")
+	void ForceUp();
+
+	UFUNCTION(BlueprintCallable, Category="Target")
+	void StopAll();
+
+	UFUNCTION(BlueprintCallable, Category="Target")
+	bool IsDown() const { return bIsDown; }
+
 	
 protected:
 	

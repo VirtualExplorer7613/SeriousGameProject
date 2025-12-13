@@ -129,4 +129,22 @@ public:
 	void HideScoreUI();
 	void UpdateTimeUI();
 
+	// Wave Setting
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Wave")
+	int32 MinTargetsPerWave = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Wave")
+	int32 MaxTargetsPerWave = 5;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Wave")
+	float NextWaveDelay = 2.0f;
+
+	FTimerHandle NextWaveHandle;
+
+	UPROPERTY()
+	TArray<AShootingTargetBase*> CurrentWaveTargets;
+
+	void ForceAllTargetsDownAndStop();
+	void StartNewWave();
+
 };

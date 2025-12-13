@@ -77,6 +77,9 @@ void AShootingTargetBase::OnHitTarget()
 	FlipDown();
 
 	OnTargetHit.Broadcast(this);
+
+	// Stop Auto Stand up
+	if (!bAutoStandUp) return;
 	
 	// 일정 시간 후 다시 세우기
 	if (UWorld* World = GetWorld())
@@ -126,4 +129,40 @@ void AShootingTargetBase::SetHorizontalMoveEnabled(bool bEnable)
 		// when off, reset location
 		SetActorLocation(InitialLocation);
 	}
+}
+
+void AShootingTargetBase::ForceDown()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(StandUpTimerHandle);
+	}
+
+	bIsStandingUp = false;
+	bIsDown = true;
+
+	FlipDown();
+}
+
+void AShootingTargetBase::ForceUp()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(StandUpTimerHandle);
+	}
+
+	
+	TargetRotation = InitialRotation;
+	bIsStandingUp = true;
+	bIsDown = true;
+	FlipUp();
+}
+
+void AShootingTargetBase::StopAll()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(StandUpTimerHandle);
+	}
+	SetHorizontalMoveEnabled(false);
 }
