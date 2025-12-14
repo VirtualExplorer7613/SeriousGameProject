@@ -147,4 +147,18 @@ public:
 	void ForceAllTargetsDownAndStop();
 	void StartNewWave();
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Goal")
+	bool bUseGoalScore = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Goal", meta=(EditCondition="bUseGoalScore"))
+	int32 GoalScore = 2000;
+
+
+	bool bGoalReached = false;
+	
+	void UpdateResultText(const FText& InText);
+	void ClearResultText();
+	void CheckGoalReached();
+	void SetResultColor(const FLinearColor& InColor);
+
 };

@@ -105,6 +105,12 @@ void AShootingRangeManager::StartReady()
 		UE_LOG(LogTemp, Warning, TEXT("DedicatedServer: skip UI"));
 		return;
 	}
+
+	if (ReadyCountdownWidget)
+	{
+		ReadyCountdownWidget->RemoveFromParent();
+		ReadyCountdownWidget = nullptr;
+	}
 	
 	// Clear Timer
 	GetWorld()->GetTimerManager().ClearTimer(ReadyTimerHandle);
@@ -305,7 +311,9 @@ void AShootingRangeManager::StartRange()
 
 	TimeLeft = bUseTimeLimit ? FMath::CeilToInt(TimeLimit) : 0.f;
 	UpdateTimeUI();
-	
+	CheckGoalReached();
+
+	ClearResultText();
 	StartTimeTick();
 	
 	StartNewWave();
@@ -334,6 +342,7 @@ void AShootingRangeManager::HandleTargetHit(AShootingTargetBase* HitTarget)
 	}
 	Score= Score+100;
 	UpdateScoreUI();
+	CheckGoalReached();
 
 	UE_LOG(LogTemp, Log, TEXT("Target Hit! Score: %d"), Score);
 
@@ -380,6 +389,20 @@ void AShootingRangeManager::HandleTimeUp()
 	
 	UE_LOG(LogTemp, Log, TEXT("Time up! Final Score: %d"), Score);
 
+	if (bUseGoalScore)
+	{
+		if (Score >= GoalScore)
+		{
+			SetResultColor(FLinearColor::Green);
+			UpdateResultText(FText::FromString(TEXT("You Win!")));
+		}
+		else
+		{
+			SetResultColor(FLinearColor::Red);
+			UpdateResultText(FText::FromString(TEXT("Not enough score\n Try Again!")));
+		}
+	}
+
 }
 
 void AShootingRangeManager::EndRange()
@@ -390,12 +413,18 @@ void AShootingRangeManager::EndRange()
 	GetWorld()->GetTimerManager().ClearTimer(TimeTickHandle);
 	GetWorld()->GetTimerManager().ClearTimer(NextWaveHandle);
 
-
+	if (ReadyCountdownWidget)
+	{
+		ReadyCountdownWidget->RemoveFromParent();
+		ReadyCountdownWidget = nullptr;
+	}
+	
 	bIsReadyPhase = false;
 
 	UE_LOG(LogTemp, Log, TEXT("Range Ended. Final Score: %d"), Score);
 	
 	ForceAllTargetsDownAndStop();
+	ClearResultText();
 	HideScoreUI();
 }
 
@@ -435,7 +464,10 @@ void AShootingRangeManager::UpdateScoreUI()
 	if (!Func) return;
 
 	struct { FText Text; } Param;
-	Param.Text = FText::FromString(FString::Printf(TEXT("%d"), Score));
+	//Param.Text = FText::FromString(FString::Printf(TEXT("%d"), Score));
+	Param.Text = bUseGoalScore
+	? FText::FromString(FString::Printf(TEXT("%d / %d"), Score, GoalScore))
+	: FText::FromString(FString::Printf(TEXT("%d"), Score));
 
 	ScoreWidget->ProcessEvent(Func, &Param);
 }
@@ -538,4 +570,65 @@ void AShootingRangeManager::StartNewWave()
 		T->ForceUp();
 		CurrentWaveTargets.Add(T);
 	}
+}
+
+void AShootingRangeManager::CheckGoalReached()
+{
+	if (!bUseGoalScore) return;
+	if (bRangeFinished) return;
+	if (bGoalReached) return;
+
+	if (Score >= GoalScore)
+	{
+		UE_LOG(LogTemp, Log, TEXT("Goal Reached! Score: %d / %d"), Score, GoalScore);
+		SetResultColor(FLinearColor::Green);
+		UpdateResultText(FText::FromString(TEXT("You Win!")));
+		HandleTimeUp();
+		
+	}
+}
+
+void AShootingRangeManager::UpdateResultText(const FText& InText)
+{
+	if (!ScoreWidget) return;
+
+	UFunction* Func = ScoreWidget->FindFunction(TEXT("SetResultText"));
+	if (!Func) return;
+
+	struct { FText Text; } Param;
+	Param.Text = InText;
+	ScoreWidget->ProcessEvent(Func, &Param);
+}
+
+void AShootingRangeManager::ClearResultText()
+{
+	if (!ScoreWidget) return;
+
+	// Call ClearResultText
+	if (UFunction* Func = ScoreWidget->FindFunction(TEXT("ClearResultText")))
+	{
+		ScoreWidget->ProcessEvent(Func, nullptr);
+		return;
+	}
+
+	// SetResultText("")
+	if (UFunction* Func2 = ScoreWidget->FindFunction(TEXT("SetResultText")))
+	{
+		struct { FText Text; } Param;
+		Param.Text = FText::GetEmpty();
+		ScoreWidget->ProcessEvent(Func2, &Param);
+	}
+}
+
+void AShootingRangeManager::SetResultColor(const FLinearColor& InColor)
+{
+	if (!ScoreWidget) return;
+
+	UFunction* Func = ScoreWidget->FindFunction(TEXT("SetResultColor"));
+	if (!Func) return;
+
+	struct { FLinearColor Color; } Param;
+	Param.Color = InColor;
+
+	ScoreWidget->ProcessEvent(Func, &Param);
 }
