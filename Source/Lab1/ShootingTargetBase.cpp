@@ -23,7 +23,9 @@ void AShootingTargetBase::BeginPlay()
 
 	// For test
 	//OnHitTarget();
-	
+
+	DefaultHorizontalMoveSpeed = HorizontalMoveSpeed;
+	DefaultRotationSpeed = rotationSpeed;
 }
 
 // Called every frame
@@ -165,4 +167,16 @@ void AShootingTargetBase::StopAll()
 		World->GetTimerManager().ClearTimer(StandUpTimerHandle);
 	}
 	SetHorizontalMoveEnabled(false);
+}
+
+void AShootingTargetBase::ApplySpeedMultiplier(float Mult)
+{
+	HorizontalMoveSpeed = DefaultHorizontalMoveSpeed * Mult;
+	rotationSpeed = DefaultRotationSpeed * Mult;
+}
+
+void AShootingTargetBase::ResetSpeed()
+{
+	HorizontalMoveSpeed = DefaultHorizontalMoveSpeed;
+	rotationSpeed = DefaultRotationSpeed;
 }
