@@ -100,7 +100,16 @@ protected:
 	// Random offset
 	float MoveTimeOffset = 0.0f;
 
+	float DefaultHorizontalMoveSpeed = 1.0f;
+	float DefaultRotationSpeed = 10.0f;
+
 public:
 	UFUNCTION(BlueprintCallable, Category="Target|Move")
 	void SetHorizontalMoveEnabled(bool bEnable);
+
+	UFUNCTION(BlueprintCallable, Category="Target|Speed")
+	void ApplySpeedMultiplier(float Mult);
+
+	UFUNCTION(BlueprintCallable, Category="Target|Speed")
+	void ResetSpeed();
 };

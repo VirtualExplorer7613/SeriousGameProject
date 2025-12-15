@@ -277,6 +277,7 @@ void AShootingRangeManager::HandleReadyFinished()
 
 void AShootingRangeManager::StartRange()
 {
+	ResetWaveState();
 	if (!bRangeActive || bRangeFinished) return;
 	if (bIsReadyPhase) return;
 
@@ -534,6 +535,8 @@ void AShootingRangeManager::ForceAllTargetsDownAndStop()
 	for (AShootingTargetBase* T : RegisteredTargets)
 	{
 		if (!T) continue;
+		
+		T->ResetSpeed();
 		T->bAutoStandUp = false;   // Wave => no auto stand up
 		T->StopAll();          
 		T->ForceDown();
@@ -542,6 +545,9 @@ void AShootingRangeManager::ForceAllTargetsDownAndStop()
 
 void AShootingRangeManager::StartNewWave()
 {
+	WaveIndex++;
+	const float Mult = GetCurrentWaveMultiplier();
+	
 	if (!bRangeActive || bRangeFinished) return;
 
 	CurrentWaveTargets.Empty();
@@ -565,6 +571,10 @@ void AShootingRangeManager::StartNewWave()
 	{
 		AShootingTargetBase* T = Shuffled[i];
 		if (!T) continue;
+
+		//T->bAutoStandUp = false;
+		T->ResetSpeed();
+		T->ApplySpeedMultiplier(Mult);
 		
 		T->SetHorizontalMoveEnabled(true);
 		T->ForceUp();
@@ -631,4 +641,17 @@ void AShootingRangeManager::SetResultColor(const FLinearColor& InColor)
 	Param.Color = InColor;
 
 	ScoreWidget->ProcessEvent(Func, &Param);
+}
+
+float AShootingRangeManager::GetCurrentWaveMultiplier() const
+{
+	// WaveIndex: 1 to start
+	float Mult = FMath::Pow(WaveSpeedMultiplierStep, FMath::Max(0, WaveIndex - 1));
+	return FMath::Min(Mult, MaxWaveSpeedMultiplier);
+}
+
+void AShootingRangeManager::ResetWaveState()
+{
+	WaveIndex = 0;
+	CurrentWaveTargets.Empty();
 }

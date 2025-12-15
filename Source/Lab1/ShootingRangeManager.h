@@ -134,7 +134,7 @@ public:
 	int32 MinTargetsPerWave = 3;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Wave")
-	int32 MaxTargetsPerWave = 5;
+	int32 MaxTargetsPerWave = 999;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Wave")
 	float NextWaveDelay = 2.0f;
@@ -151,7 +151,7 @@ public:
 	bool bUseGoalScore = true;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Goal", meta=(EditCondition="bUseGoalScore"))
-	int32 GoalScore = 2000;
+	int32 GoalScore = 3000;
 
 
 	bool bGoalReached = false;
@@ -160,5 +160,19 @@ public:
 	void ClearResultText();
 	void CheckGoalReached();
 	void SetResultColor(const FLinearColor& InColor);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Range|Wave")
+	int32 WaveIndex = 0;
+
+	// Wave speed
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Wave")
+	float WaveSpeedMultiplierStep = 1.15f; // 15% up
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Range|Wave")
+	float MaxWaveSpeedMultiplier = 3.0f;   // limit speed
+
+	float GetCurrentWaveMultiplier() const;
+	void ResetWaveState();
 
 };
